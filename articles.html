@@ -6,12 +6,13 @@
   <meta name="theme-color" content="#fcf8f2">
   <meta name="description" content="Writing by Jay Tian on AI, software architecture, and finance.">
   <title>Articles · The Inference Labs</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="projects-page">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header projects-header">
-    <a class="projects-brand" href="index.html">The Inference Labs</a>
+    <a class="projects-brand" href="index.html"><img class="brand-mark" src="assets/logo.svg" alt="" width="24" height="24"><span>The Inference Labs</span></a>
     <nav aria-label="Main navigation">
       <a href="bio.html">Bio</a>
       <a href="work.html">Work</a>
@@ -27,13 +28,23 @@
     <div class="editorial-copy">
       <p class="editorial-lead">Writing on AI, software architecture, and finance.</p>
       <ul class="reading-list">
-        <li><a href="next-token.html">How LLMs predict the next token <span aria-hidden="true">↗</span></a>
+        <li>
+          <svg class="reading-icon" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 9h19l-4-4m4 16H4l4 4"/><circle cx="9" cy="9" r="3"/><circle cx="18" cy="21" r="3"/></svg>
+          <a href="one-training-step.html">Inside one training step <span aria-hidden="true">↗</span></a>
+          <p>Deal a dataset into batches, then follow two examples through a prediction, a loss, and the gradient that changes a weight.</p></li>
+        <li>
+          <svg class="reading-icon" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="m3 9 11-6 11 6-11 6zM3 14l11 6 11-6M3 19l11 6 11-6"/></svg>
+          <a href="llm-training.html">How LLMs are trained <span aria-hidden="true">↗</span></a>
+          <p>Follow a model from raw corpora and next-token gradients to supervised fine-tuning, preference optimization, and verifiable reinforcement learning.</p></li>
+        <li>
+          <svg class="reading-icon" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="2" y="8" width="6" height="12" rx="2"/><rect x="11" y="8" width="6" height="12" rx="2"/><rect x="20" y="8" width="6" height="12" rx="2" stroke-dasharray="2 3"/></svg>
+          <a href="next-token.html">How LLMs predict the next token <span aria-hidden="true">↗</span></a>
           <p>Trace a banking sentence from token IDs to probabilities, inspect an attention head, and sample the next token.</p></li>
       </ul>
     </div>
   </main>
   <footer class="site-footer">
-    <a href="index.html">The Inference Labs <span aria-hidden="true">↖</span></a>
+    <a href="index.html"><img class="footer-mark" src="assets/logo.svg" alt="" width="18" height="18"><span>The Inference Labs</span> <span aria-hidden="true">↖</span></a>
   </footer>
 </body>
 </html>

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf8f2">
+  <meta name="description" content="An illustrated, interactive guide to how large language models are trained—from corpus curation and next-token pretraining to SFT, preference optimization, and verifiable reinforcement learning.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How LLMs are trained · The Inference Labs">
+  <meta property="og:description" content="Follow how random weights become an aligned assistant: pretraining, gradients, scaling, SFT, DPO/RLHF, and reinforcement learning.">
+  <title>How LLMs are trained · The Inference Labs</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="llm-training.js" defer></script>
+</head>
+<body class="projects-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header projects-header">
+    <a class="projects-brand" href="index.html"><img class="brand-mark" src="assets/logo.svg" alt="" width="24" height="24"><span>The Inference Labs</span></a>
+    <nav aria-label="Main navigation">
+      <a href="bio.html">Bio</a>
+      <a href="work.html">Work</a>
+      <a href="ai-portfolio.html">AI Portfolio</a>
+      <a href="articles.html" aria-current="page">Articles</a>
+      <a href="contact.html">Contact</a>
+    </nav>
+  </header>
+
+  <main id="main" class="lesson" tabindex="-1">
+    <article>
+      <header>
+        <a href="articles.html">← Articles</a>
+        <h1>How LLMs are trained</h1>
+        <p class="lesson-intro">An untrained transformer starts with random weights and outputs noise. Turn trillions of tokens and a few stages of feedback into a model that answers questions, verifies math, and respects boundaries. Follow the pipeline from a single gradient step on “The bank approved the loan” to post-training alignment and reinforcement learning.</p>
+      </header>
+
+      <figure class="process-diagram" aria-labelledby="train-process-title">
+        <figcaption id="train-process-title">From random weights to an aligned assistant</figcaption>
+        <p class="process-prefix">Model state: <span id="process-token">Random initialization</span></p>
+        <ol class="process-stages">
+          <li>Collect &amp; clean</li><li>Pack sequences</li><li>Forward pass</li><li>Compute loss</li><li>Backpropagate</li><li>Optimizer step</li><li>SFT &amp; preferences</li><li>RL on outcomes</li>
+        </ol>
+        <div class="process-detail">
+          <strong id="process-label">1 / 8 · Collect &amp; clean</strong>
+          <p id="process-description">Filter, deduplicate, and balance web text, code, books, and technical documents into a high-signal corpus.</p>
+          <code id="process-value">Raw crawls → cleaned, deduplicated domain mixture (trillions of tokens)</code>
+        </div>
+        <div class="demo-actions" id="process-controls" hidden>
+          <button type="button" id="process-play">Play walkthrough</button>
+          <button type="button" id="process-next">Next step</button>
+          <button type="button" id="process-reset">Restart</button>
+        </div>
+      </figure>
+
+      <nav class="lesson-map" aria-label="Article contents">
+        <a href="#pipeline">Pipeline</a>
+        <a href="#data">Data</a>
+        <a href="#pretraining">Pretraining</a>
+        <a href="#gradients">Gradients</a>
+        <a href="#scaling">Scaling</a>
+        <a href="#sft">SFT</a>
+        <a href="#preferences">Preferences</a>
+        <a href="#rlvr">RL &amp; eval</a>
+      </nav>
+
+      <p>In the <a href="next-token.html">companion article on next-token prediction</a>, we traced how a finished decoder turns a prefix into probabilities. That account treated every weight matrix as given. Training is the process that finds those weights.</p>
+      <p>Modern LLM training happens in distinct phases rather than one giant run. <strong>Pretraining</strong> compresses world knowledge, syntax, code patterns, and broad reasoning structure into a <em>base model</em> using self-supervised next-token prediction. <strong>Post-training</strong>—supervised fine-tuning, preference optimization, and reinforcement learning—turns that document predictor into an assistant that follows instructions, checks its work, and refuses unsafe requests.</p>
+
+      <h2 id="pipeline">The three-phase training pipeline</h2>
+      <figure class="lesson-figure architecture">
+        <figcaption>Pretraining consumes the overwhelming majority of compute. Post-training uses far fewer tokens, yet determines most of what a user experiences.</figcaption>
+        <img src="assets/training-pipeline.svg" width="680" height="980" alt="End-to-end LLM training pipeline showing Phase 1 pretraining with AdamW optimization to create a base model, Phase 2 supervised fine-tuning on dialogues to create an instruction-tuned model, and Phase 3 preference tuning and verifiable reinforcement learning to produce an aligned assistant.">
+        <a href="assets/training-pipeline.svg">Open full-size diagram ↗</a>
+      </figure>
+      <p>Each phase reuses the same transformer architecture and passes checkpoints forward. What changes from phase to phase is the <em>data distribution</em> and the <em>training signal</em>: raw text with next-token loss first, curated dialogues with masked loss second, and pairwise preferences or verifiable outcome rewards third.</p>
+
+      <h2 id="data">1. Curate, deduplicate, and mix the corpus</h2>
+      <p>Pretraining starts long before a GPU runs a matrix multiply. Raw web crawls contain boilerplate navigation, machine-generated spam, duplicated templates, broken encodings, and sensitive personal information. A model trained on noisy text wastes parameter capacity memorizing artifacts instead of learning generalizable structure.</p>
+      <table>
+        <caption>Typical pretraining data preparation stages</caption>
+        <thead>
+          <tr><th>Stage</th><th>What it does</th><th>Why it matters</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Extraction &amp; language filtering</td><td>Strip HTML boilerplate and identify languages</td><td>Removes markup noise and controls language coverage</td></tr>
+          <tr><td>Quality &amp; heuristic filtering</td><td>Score pages with rules and lightweight classifiers</td><td>Raises signal density per compute dollar</td></tr>
+          <tr><td>Exact &amp; fuzzy deduplication</td><td>Drop repeated documents via hashes and MinHash</td><td>Prevents memorization and improves generalization</td></tr>
+          <tr><td>Domain mixing</td><td>Reweight web, code, math, books, and technical prose</td><td>Shapes downstream strengths (code boosts reasoning)</td></tr>
+        </tbody>
+      </table>
+      <p>Once cleaned, documents are tokenized and concatenated into fixed-length training windows—say 4,096 or 8,192 tokens—separated by end-of-document tokens so batches stay densely packed without wasting GPU cycles on padding. Many modern runs also include a <em>mid-training</em> stage near the end of pretraining: upweighting high-quality technical, code, and synthetic reasoning data while extending the context window to 32K–128K+ tokens by adjusting rotary position frequencies.</p>
+
+      <h2 id="pretraining">2. Pretrain on shifted next-token targets</h2>
+      <p>Pretraining needs no human labels because every document supplies its own supervision. Take the five-token banking sentence <code>The ·bank ·approved ·the ·loan</code>. By shifting the sequence by one position, one five-token example yields four simultaneous prediction problems.</p>
+      <table>
+        <caption>Shifted next-token targets inside a single forward pass</caption>
+        <thead>
+          <tr><th>Position</th><th>Visible prefix (causal mask)</th><th>Target token</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td><code>The</code></td><td><code>·bank</code></td></tr>
+          <tr><td>2</td><td><code>The ·bank</code></td><td><code>·approved</code></td></tr>
+          <tr><td>3</td><td><code>The ·bank ·approved</code></td><td><code>·the</code></td></tr>
+          <tr><td>4</td><td><code>The ·bank ·approved ·the</code></td><td><code>·loan</code></td></tr>
+        </tbody>
+      </table>
+      <p>Because the ground-truth tokens are already known, the transformer computes all four positions in one parallel forward pass—a technique called <em>teacher forcing</em>. The causal attention mask ensures position 2 cannot peek ahead at <code>·approved</code> while trying to predict it. At every position <code>t</code>, the unembedding layer outputs a logit vector over the full vocabulary, softmax turns those logits into probabilities, and cross-entropy scores how much probability mass landed on the true next token.</p>
+      <div class="lesson-equation">L = −(1 / T) ∑ₜ ln p(targetₜ | prefixₜ)<br>perplexity = exp(L)</div>
+      <p>Perplexity offers an intuitive ruler for loss. At random initialization over a 32,000-token vocabulary, every token starts near <code>1 / 32,000</code> probability, giving a loss of <code>ln(32,000) ≈ 10.37</code> nats and a perplexity of 32,000—the model is equally confused among all 32,000 choices. Driving average loss down to <code>1.6</code> nats drops perplexity to roughly <code>5</code>: on average, the model narrows the next token to about five plausible candidates.</p>
+
+      <h2 id="gradients">3. Backpropagate errors and step the weights</h2>
+      <p>Knowing the loss is only half of a training step. The model must know which direction to nudge billions of parameters to make the loss smaller. At the output logits, softmax combined with cross-entropy yields a remarkably clean derivative:</p>
+      <div class="lesson-equation">∂L / ∂zᵢ = pᵢ − yᵢ</div>
+      <p>Here <code>zᵢ</code> is the logit for token <code>i</code>, <code>pᵢ</code> is its predicted probability, and <code>yᵢ</code> is <code>1</code> for the true target token and <code>0</code> for every other token. For the target token, <code>pᵢ − 1</code> is negative, so subtracting a fraction of the gradient pushes its logit <em>up</em>. For every wrong candidate, <code>pᵢ − 0 = pᵢ</code> is positive, pushing its logit <em>down</em> in proportion to how overconfidently the model favored it.</p>
+
+      <section class="token-demo" id="grad-lab" aria-labelledby="grad-lab-title" hidden>
+        <h3 id="grad-lab-title">Step through gradient descent on one position</h3>
+        <p class="grad-context">Prefix: <code>The bank approved the</code> → Target: <strong>·loan</strong></p>
+        <div class="grad-controls">
+          <label for="learning-rate">Learning rate (η)</label>
+          <select id="learning-rate">
+            <option value="0.25">0.25 (cautious)</option>
+            <option value="0.6" selected>0.60 (balanced)</option>
+            <option value="1.2">1.20 (aggressive)</option>
+          </select>
+        </div>
+        <dl class="grad-stats" aria-live="polite">
+          <div><dt>Step</dt><dd id="grad-step">0</dd></div>
+          <div><dt>Cross-entropy loss</dt><dd id="grad-loss">—</dd></div>
+          <div><dt>Perplexity</dt><dd id="grad-ppl">—</dd></div>
+          <div><dt>Target p(·loan)</dt><dd id="grad-prob">—</dd></div>
+        </dl>
+        <div class="token-bars" id="grad-bars"></div>
+        <table class="grad-table">
+          <caption>Current logits and gradients (∂L/∂z = p − y)</caption>
+          <thead>
+            <tr><th>Candidate</th><th>Logit z</th><th>Prob p</th><th>Target y</th><th>Gradient</th></tr>
+          </thead>
+          <tbody id="grad-rows"></tbody>
+        </table>
+        <div class="demo-actions">
+          <button type="button" id="grad-one">Run 1 gradient step</button>
+          <button type="button" id="grad-five">Run 5 steps</button>
+          <button type="button" id="grad-reset">Reset</button>
+        </div>
+      </section>
+
+      <p>Watch what happens on step 0 above: <code>·transfer</code> starts with the highest logit (<code>1.50</code>), so it receives the largest positive gradient and gets pushed down fastest, while <code>·loan</code> gets pulled upward. As <code>p(·loan)</code> approaches 100%, the gradients naturally shrink toward zero.</p>
+      <p>In a full transformer, those output gradients do not stop at the logits. <strong>Backpropagation</strong> applies the chain rule backwards through the unembedding matrix, every FFN, every attention head, and all the way to the token embeddings. Residual skip connections act as gradient highways so early layers still receive strong signals even in models 80+ layers deep.</p>
+      <p>Raw stochastic gradient descent is noisy at scale, so LLM runs use <strong>AdamW</strong> (<a href="https://arxiv.org/abs/1711.05101">Loshchilov &amp; Hutter</a>). AdamW maintains a running average of recent gradients (momentum) and squared gradients (per-parameter step scaling), plus decoupled weight decay to keep weights well behaved. To keep training stable across millions of steps, teams clip extreme gradient norms, run matrix multiplies in <code>BF16</code> or <code>FP8</code> while keeping master weights in <code>FP32</code>, and follow a learning-rate schedule: linear <em>warmup</em> from zero so early random gradients don’t destabilize the network, followed by a long <em>cosine</em> or <em>warmup-stable-decay (WSD)</em> cooldown.</p>
+
+      <h2 id="scaling">4. Scale across compute, data, and GPUs</h2>
+      <p>Training a frontier model is as much a systems problem as a machine learning problem. Consider the memory required just to hold training state for a 70-billion-parameter model: storing weights in <code>BF16</code> takes 140 GB, but mixed-precision AdamW also keeps <code>FP32</code> master weights, gradients, and two optimizer moments per parameter—roughly <strong>16 bytes per parameter</strong>, or more than <strong>1.1 TB</strong> before storing a single layer’s activations.</p>
+      <dl class="projection-list">
+        <dt>Data parallelism &amp; FSDP / ZeRO</dt>
+        <dd>Different GPUs process different batches of sequences in parallel and average their gradients. Sharded variants (FSDP/ZeRO) partition optimizer states, gradients, and weights across GPUs instead of duplicating them on every card.</dd>
+        <dt>Tensor &amp; sequence parallelism</dt>
+        <dd>Split individual weight matrices across GPUs connected by high-bandwidth NVLink inside a node so a single huge attention or FFN layer runs cooperatively.</dd>
+        <dt>Pipeline parallelism</dt>
+        <dd>Assign consecutive groups of transformer layers to different nodes and stream micro-batches through the stack like an assembly line.</dd>
+        <dt>Activation checkpointing &amp; FlashAttention</dt>
+        <dd>Recompute selected intermediate activations during the backward pass instead of storing them in VRAM, and fuse attention kernels to avoid materializing giant quadratic attention matrices in memory.</dd>
+      </dl>
+      <p>How big should the model be for a fixed compute budget? The <strong>Chinchilla scaling laws</strong> (<a href="https://arxiv.org/abs/2203.15556">Hoffmann et al.</a>) showed that many earlier LLMs were severely undertrained: for compute-optimal pretraining (where training FLOPs scale roughly as <code>C ≈ 6 N D</code>), parameter count <code>N</code> and training tokens <code>D</code> should scale roughly together—around 20 tokens per parameter. In practice, teams serving millions of users often go well <em>beyond</em> Chinchilla-optimal token counts—training a smaller 8B or 70B model on 10×–20× more tokens—trading extra one-time training compute for dramatically lower inference cost over the model’s lifetime.</p>
+
+      <h2 id="sft">5. Shape behavior with supervised fine-tuning</h2>
+      <p>When pretraining finishes, you have a <strong>base model</strong>—not an assistant. A base model predicts likely document continuations. Prompt it with <em>“What happens to a bond’s price when interest rates rise?”</em> and it might continue with <em>“2. Explain duration and convexity. 3. Compare Treasury bills and notes.”</em> because exam sheets look like that on the web.</p>
+      <p><strong>Supervised fine-tuning (SFT)</strong> bridges that gap. The model trains on curated multi-turn conversations, instruction-following examples, tool calls, and domain tasks formatted with special role delimiters (system, user, assistant). The loss function is still next-token cross-entropy, with one decisive change: <strong>loss masking</strong> sets the loss weight to zero on prompt tokens so gradients only come from the assistant’s responses.</p>
+      <figure class="lesson-figure">
+        <figcaption>Loss masking during SFT focuses every gradient update on the assistant’s turn</figcaption>
+        <div class="block-path">
+          <div><b>User prompt</b><span>“What happens to a bond’s price when rates rise?”</span><strong>Loss masked (0)</strong></div>
+          <div><b>Assistant target</b><span>“Existing bond prices fall because newer bonds pay higher yields.”</span><strong>Cross-entropy active</strong></div>
+        </div>
+      </figure>
+      <p>SFT uses orders of magnitude fewer tokens than pretraining—often thousands to hundreds of thousands of examples rather than trillions of tokens—so curation quality dominates volume. Clean reasoning traces, honest refusals when information is missing, and consistent formatting teach the model <em>how</em> to surface knowledge it already absorbed during pretraining.</p>
+
+      <h2 id="preferences">6. Align with preferences: RLHF and DPO</h2>
+      <p>SFT teaches format and style, yet standard next-token loss has a blind spot: it penalizes a harmless synonym choice just as harshly as a fabricated statistic or an unsafe instruction. It also never tells the model directly what to <em>avoid</em>.</p>
+      <p><strong>Reinforcement Learning from Human Feedback (RLHF)</strong>, popularized by <a href="https://arxiv.org/abs/2203.02155">InstructGPT</a>, introduces comparative judgment. Annotators—or carefully calibrated judge models—compare two candidate answers to the same prompt and mark one as <em>chosen</em> (<code>y_w</code>) and the other as <em>rejected</em> (<code>y_l</code>). A separate <strong>reward model</strong> is trained on those pairs to score complete responses. Then an RL algorithm such as PPO updates the language model to earn higher reward while adding a <strong>KL-divergence penalty</strong> against the frozen SFT reference model so the policy does not drift into gibberish that exploits quirks of the reward model (“reward hacking”).</p>
+      <p><strong>Direct Preference Optimization (DPO)</strong> (<a href="https://arxiv.org/abs/2305.18290">Rafailov et al.</a>) simplifies that loop. By showing that the optimal RLHF policy has a closed-form relationship to the reward function, DPO skips training a separate reward model and optimizes preference pairs directly with a classification-like loss:</p>
+      <div class="lesson-equation">Δ = β · [ ln(πθ(y_w|x) / πref(y_w|x)) − ln(πθ(y_l|x) / πref(y_l|x)) ]<br>L_DPO = −ln σ(Δ)</div>
+      <p>Intuitively, DPO widens the log-probability margin favoring the chosen response over the rejected response relative to the reference model, scaled by <code>β</code>. Larger <code>β</code> tethers the model more tightly to the reference checkpoint.</p>
+
+      <table>
+        <caption>Post-training methods at a glance</caption>
+        <thead>
+          <tr><th>Method</th><th>Training signal</th><th>Extra reward model?</th><th>Main strength</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>SFT</td><td>Gold prompt–response demonstrations</td><td>No</td><td>Establishes chat format, tone, and baseline skills</td></tr>
+          <tr><td>RLHF (PPO)</td><td>Online rollouts scored by a reward model</td><td>Yes</td><td>Explores beyond static datasets with flexible rubrics</td></tr>
+          <tr><td>DPO</td><td>Offline chosen vs. rejected response pairs</td><td>No</td><td>Simple, stable preference optimization</td></tr>
+          <tr><td>RLVR (e.g. GRPO)</td><td>Programmatic pass/fail checks on outcomes</td><td>No (uses verifiers)</td><td>Builds multi-step reasoning, self-checking, and tool use</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="rlvr">7. Reinforce verifiable reasoning and evaluate</h2>
+      <p>Human preference data works well for clarity, helpfulness, and safety, yet humans struggle to grade long chains of algebra or subtle code bugs reliably. Recent reasoning models add a further stage: <strong>Reinforcement Learning with Verifiable Rewards (RLVR)</strong>, exemplified by methods like GRPO (<a href="https://arxiv.org/abs/2501.12948">DeepSeek-R1</a>).</p>
+      <p>Given a math problem, programming task, or structured tool workflow, the model samples a group of candidate solutions—including intermediate reasoning steps. An automated verifier checks each final outcome: did the unit tests pass? Does the symbolic answer match? Did the tool call satisfy the schema? Traces that pass receive positive advantage; traces that fail receive negative advantage, normalized within the sampled group so no separate critic network is needed. Over thousands of iterations, the model discovers habits such as breaking problems into sub-steps, checking edge cases, and backtracking when an intermediate calculation looks wrong.</p>
+
+      <section class="token-demo" id="stage-lab" aria-labelledby="stage-lab-title" hidden>
+        <h3 id="stage-lab-title">Compare one prompt across training stages</h3>
+        <p class="grad-context">Prompt: <em>“A 5-year zero-coupon bond yields 5%. If yields jump to 6%, roughly how much does its price change?”</em></p>
+        <div class="stage-tabs" role="tablist" aria-label="Training stages">
+          <button type="button" role="tab" aria-selected="true" data-stage="base">1 · Pretrained base</button>
+          <button type="button" role="tab" aria-selected="false" data-stage="sft">2 · After SFT</button>
+          <button type="button" role="tab" aria-selected="false" data-stage="pref">3 · After DPO / RLHF</button>
+          <button type="button" role="tab" aria-selected="false" data-stage="rlvr">4 · After RLVR</button>
+        </div>
+        <div class="stage-panel" role="tabpanel" aria-live="polite">
+          <dl class="stage-meta">
+            <div><dt>Active objective</dt><dd id="stage-objective"></dd></div>
+            <div><dt>What the weights learned</dt><dd id="stage-learned"></dd></div>
+          </dl>
+          <div class="stage-output-wrap">
+            <p class="stage-output-label">Illustrative model output</p>
+            <blockquote id="stage-output"></blockquote>
+          </div>
+        </div>
+      </section>
+
+      <p>Training never ends cleanly at the last optimizer step. Every checkpoint goes through layered <strong>evaluation</strong>: held-out validation loss (checked for benchmark contamination), automated suites across coding, math, and instruction following, human blind side-by-side reviews, and adversarial red-teaming for prompt injection or policy violations. Failures discovered in evaluation rarely get patched with a one-off prompt alone—they loop straight back into the next cycle’s data mixture, SFT demonstrations, preference pairs, and RL verifier environments.</p>
+      <p>Viewed from afar, training an LLM looks mysterious. Viewed step by step, it is a disciplined progression: compress language structure with next-token prediction, shape interaction with demonstrations, calibrate judgment with preferences, and sharpen reasoning against checks that can actually be verified.</p>
+
+      <nav class="lesson-next" aria-label="Related reading">
+        <a href="next-token.html">← Read the companion article: How LLMs predict the next token</a>
+      </nav>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <a href="index.html"><img class="footer-mark" src="assets/logo.svg" alt="" width="18" height="18"><span>The Inference Labs</span> <span aria-hidden="true">↖</span></a>
+  </footer>
+</body>
+</html>

@@ -9,12 +9,13 @@
   <meta property="og:title" content="AI Portfolio · The Inference Labs">
   <meta property="og:description" content="See how Tradax turns intent into guarded actions and how TinyBang uses AI to teach physics with animations.">
   <title>AI Portfolio · The Inference Labs</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="projects-page">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header projects-header">
-    <a class="projects-brand" href="index.html">The Inference Labs</a>
+    <a class="projects-brand" href="index.html"><img class="brand-mark" src="assets/logo.svg" alt="" width="24" height="24"><span>The Inference Labs</span></a>
     <nav aria-label="Main navigation">
       <a href="bio.html">Bio</a>
       <a href="work.html">Work</a>
@@ -39,7 +40,7 @@
         </div>
         <div class="project-content">
           <p class="project-category">Agentic AI · Paper trading</p>
-          <h2 id="tradax-title">Tradax</h2>
+          <h2 id="tradax-title"><img src="assets/employers/tradax.png" class="project-mark" alt="">Tradax</h2>
           <p>Dax is Tradax’s AI trading assistant. Ask about a holding or a strategy in plain language. Dax can check portfolio exposure, run a backtest, or draft a simulated order for your review.</p>
           <ul class="project-features">
             <li><strong>Ask about your portfolio.</strong> Ask Dax which holdings drove today’s move or how much of your portfolio is in one stock.</li>
@@ -53,11 +54,15 @@
       </article>
       <article class="project" aria-labelledby="tinybang-title">
         <div class="project-visual">
-          <img src="assets/tinybang.webp" width="1440" height="720" alt="TinyBang’s Momentum lab uses bumper cars to illustrate a physics problem.">
+          <video controls playsinline preload="none" width="1920" height="1080" poster="assets/tinybang-poster.jpg" aria-label="TinyBang introduction: Explore force, distance, and work with Quark at the skate park">
+            <source src="assets/tinybang-intro.mp4" type="video/mp4">
+            <track kind="captions" srclang="en" label="English" src="assets/tinybang-intro.vtt">
+            <a href="assets/tinybang-intro.mp4">Watch the TinyBang introduction</a>
+          </video>
         </div>
         <div class="project-content">
-          <p class="project-category">AI tutoring · Physics</p>
-          <h2 id="tinybang-title">TinyBang</h2>
+          <p class="project-category">AI Education · Physics</p>
+          <h2 id="tinybang-title"><img src="assets/tinybang-mark.png" class="project-mark" alt="">TinyBang</h2>
           <p>TinyBang uses AI to generate physics animations and keep track of the lab step and simulation a student is viewing. Quark, its AI tutor, uses that context to help students make sense of what they see.</p>
           <ul class="project-features">
             <li><strong>Follow the lab context.</strong> Quark can see the current step and the simulation’s settings.</li>
@@ -70,7 +75,7 @@
     </div>
   </main>
   <footer class="site-footer">
-    <a href="index.html">The Inference Labs <span aria-hidden="true">↖</span></a>
+    <a href="index.html"><img class="footer-mark" src="assets/logo.svg" alt="" width="18" height="18"><span>The Inference Labs</span> <span aria-hidden="true">↖</span></a>
   </footer>
 </body>
 </html>

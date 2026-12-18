@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf8f2">
+  <meta name="description" content="An illustrated guide to batches, epochs, backpropagation, and the optimizer, with a worked two-example training step.">
+  <title>Inside one training step · The Inference Labs</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="one-training-step.js"></script>
+</head>
+<body class="projects-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header projects-header">
+    <a class="projects-brand" href="index.html">The Inference Labs</a>
+    <nav aria-label="Main navigation">
+      <a href="bio.html">Bio</a>
+      <a href="work.html">Work</a>
+      <a href="ai-portfolio.html">AI Portfolio</a>
+      <a href="articles.html" aria-current="page">Articles</a>
+      <a href="contact.html">Contact</a>
+    </nav>
+  </header>
+
+  <main class="lesson" id="main" tabindex="-1">
+    <article>
+      <header><a href="articles.html">← Articles</a>
+        <h1>Inside one training step</h1>
+        <p class="lesson-intro">A model underestimates how long a payment file will take to process. By how much should it change a weight? Follow two observations through the arithmetic, then trace the same pattern inside a language model.</p>
+      </header>
+      <nav class="lesson-map" aria-label="Article contents"><a href="#batch">Batches and epochs</a><a href="#loss">Forward pass</a><a href="#backward">Backpropagation</a><a href="#update">Weight update</a></nav>
+      <h2 id="batch">How much data goes into one update?</h2>
+      <p>Imagine six historical payment files, labeled A through F. For each file we recorded its size in thousands of payments and its processing time in seconds. One file gives us one training <strong>example</strong>. Its size is the input; the time we observed is the target.</p>
+      <p>In this training loop, we shuffle the six files, draw a <strong>mini-batch</strong>, and update the model once using that group. An <strong>epoch</strong> ends when we have visited all six files once. With two files per batch, one epoch takes three updates. With all six together, it takes one.</p>
+      <figure class="process-diagram" id="batch-demo">
+        <figcaption>Deal six payment files into batches</figcaption>
+        <p><label>Files per batch <select id="batch-size"><option>1</option><option selected>2</option><option>3</option><option>6</option></select></label></p>
+        <div class="file-deck" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
+        <p id="batch-status" aria-live="polite">Epoch 1 · Batch 1 of 3 · Files A and B</p>
+        <button id="next-batch" type="button">Next batch →</button>
+      </figure>
+      <p>The next epoch reuses the same observations. Shuffling changes which examples arrive together and which weights they encounter. Smaller batches give more frequent, noisier estimates of the full dataset’s gradient. A final batch can be shorter when the batch size does not divide the dataset evenly.</p>
+      <p>Keep a separate validation set to check whether learning transfers to unseen files. For a system deployed on future payments, an honest test might reserve a later time period. Fit preprocessing statistics on the training split so future measurements cannot influence the inputs used during training.</p>
+      <h2 id="loss">Two files, one prediction rule</h2>
+      <p>Take files A and B from the first batch. Our deliberately simple model predicts <strong>time = w × size</strong>. Start with <em>w</em> = 1 second per thousand payments. Both predictions are too low, but file B misses by more.</p>
+      <table><caption>First forward pass with w = 1</caption><thead><tr><th>File</th><th>Size (thousands)</th><th>Target (s)</th><th>Prediction (s)</th></tr></thead><tbody><tr><th scope="row">A</th><td>1</td><td>2</td><td>1</td></tr><tr><th scope="row">B</th><td>2</td><td>5</td><td>2</td></tr></tbody></table>
+      <p>Define the signed error as prediction minus target. The errors are −1 and −3 seconds. For each file, use half the squared error as its loss. Squaring keeps opposite errors from canceling; the factor of one half makes the derivative simpler. The two losses are 0.5 and 4.5. Their mean, <strong>2.5</strong>, is the batch loss.</p>
+      <h2 id="backward">Follow the calculation in reverse</h2>
+      <p>The forward pass records how the result was built. Backpropagation traverses those operations in reverse, applying the chain rule at each one. Start at the batch loss and ask how much it would change for a tiny change in the shared weight.</p>
+      <figure class="process-diagram" id="gradient-demo">
+        <figcaption>One computation graph, two directions</figcaption>
+        <div class="gradient-rail" aria-label="Weight feeds predictions, then file losses, then mean loss">
+          <span>Weight<b>w</b></span><span>Predictions<b>w × x</b></span><span>File losses<b>½(ŷ − y)²</b></span><span>Mean loss<b>L</b></span>
+        </div>
+        <p aria-live="polite" id="graph-detail">Weight · Both files share w = 1.</p>
+        <div class="demo-actions"><button type="button" id="graph-play">Play animation</button> <button type="button" id="graph-next">Next step →</button></div>
+      </figure>
+      <p>At the mean, each file receives half the upstream gradient. At the square, the local derivative of ½(error)² is the signed error. At the multiplication, increasing <em>w</em> by a small amount increases each prediction in proportion to that file’s size. Multiply those three factors along each path, then add the paths where they meet at the shared weight.</p>
+      <div class="lesson-equation">A contributes ½ × (−1) × 1 = −0.5<br>B contributes ½ × (−3) × 2 = −3<br>Batch gradient dL/dw = −0.5 + (−3) = −3.5</div>
+      <p>B has six times the influence of A in this update. Its error is three times larger, and its prediction moves twice as far for the same change in weight. The negative sign tells us that a small <em>increase</em> in the weight will reduce this batch’s loss.</p>
+      <h2 id="update">What changes after backpropagation?</h2>
+      <p>At the end of the backward pass, the weight is still 1. The optimizer makes the change. For plain gradient descent with learning rate 0.1, subtract the scaled gradient: <strong>1 − 0.1 × (−3.5) = 1.35</strong>. Run the same two files through again and their predictions become 1.35 and 2.70 seconds. Their mean loss falls from 2.5 to about 1.43. In an ordinary training loop, the next batch now sees the updated weight.</p>
+      <p>Increasing the learning rate does not guarantee a bigger improvement. At a rate of 1, the same gradient sends the weight to 4.5. The predictions overshoot both targets and the batch loss rises to 5.5625. A gradient describes a local slope; the learning rate determines how far to follow it.</p>
+      <h2>What carries over to an LLM?</h2>
+      <p>For next-token training, one example can be a token sequence. A prefix such as “The payment was” supplies the context, and the next observed token supplies a target. The model assigns a probability to that target. Cross-entropy charges a higher loss when the model assigns it a lower probability. A batch loss commonly averages over eligible target-token positions, excluding padding or other masked positions.</p>
+      <p>The backward pass distributes that loss signal through the output projection, feed-forward layers, attention, and embeddings. Whenever a parameter contributes along several paths or at several token positions, its gradient collects those contributions. An optimizer such as AdamW uses the resulting gradients and its running estimates to adjust the parameters.</p>
+      <p>A training log may count several <strong>micro-batches</strong> in a single optimizer step. Gradient accumulation lets a device process them one at a time before updating the weights. To reproduce a mean over all target tokens when micro-batches contain unequal token counts, weight each contribution by its share of the total. Otherwise a short micro-batch can get as much influence as a long one.</p>
+      <nav class="lesson-next" aria-label="Related reading"><a href="llm-training.html">Read how LLMs are trained →</a></nav>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <a href="index.html">The Inference Labs <span aria-hidden="true">↖</span></a>
+  </footer>
+</body>
+</html>

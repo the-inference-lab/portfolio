@@ -6,13 +6,14 @@
   <meta name="theme-color" content="#fcf8f2">
   <meta name="description" content="An illustrated guide to next-token prediction, from tokenization and causal attention to sampling.">
   <title>How LLMs predict the next token · The Inference Labs</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="stylesheet" href="style.css">
   <script src="next-token.js" defer></script>
 </head>
 <body class="projects-page">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header projects-header">
-    <a class="projects-brand" href="index.html">The Inference Labs</a>
+    <a class="projects-brand" href="index.html"><img class="brand-mark" src="assets/logo.svg" alt="" width="24" height="24"><span>The Inference Labs</span></a>
     <nav aria-label="Main navigation">
       <a href="bio.html">Bio</a>
       <a href="work.html">Work</a>
@@ -96,10 +97,13 @@
       <p>Imagine the training sentence was “The bank approved the loan.” With the toy split above, the target at “ bank” is “ approved,” the target at “ approved” is “ the,” and the target at “ the” is “ loan.” These are shifted labels. Training can compute predictions at many positions in one forward pass because the correct preceding tokens are already supplied. The mask keeps future labels out of each prediction.</p>
       <p>At one position the cross-entropy loss is −ln p(target). Assigning “ loan” probability 0.665 incurs about 0.41 nats of loss. Assigning it 0.09 would cost about 2.41. Backpropagation carries that error through the output projection, feed-forward networks, attention projections, and embeddings. An optimizer uses the gradients from many positions and examples to update the weights. Ordinary generation uses the resulting weights without a training update.</p>
       <p>Return to the opening sentence. “Loan” is a plausible continuation because the model learned relationships among tokens and transformed this particular prefix into a state that scores it highly. That is enough to complete a sentence. Establishing whether a particular bank approved a particular loan would require evidence from the bank’s records.</p>
+      <nav class="lesson-next" aria-label="Related reading">
+        <a href="llm-training.html">Continue reading: How LLMs are trained →</a>
+      </nav>
     </article>
   </main>
   <footer class="site-footer">
-    <a href="index.html">The Inference Labs <span aria-hidden="true">↖</span></a>
+    <a href="index.html"><img class="footer-mark" src="assets/logo.svg" alt="" width="18" height="18"><span>The Inference Labs</span> <span aria-hidden="true">↖</span></a>
   </footer>
 </body>
 </html>
