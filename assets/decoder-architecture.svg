@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 1060" width="680" height="1060" role="img" aria-labelledby="title description">
+<title id="title">Decoder-only transformer architecture</title>
+<desc id="description">Read from top to bottom. The prompt becomes token IDs and embeddings. Each decoder block uses pre-normalized causal multi-head attention with rotary position encoding, a key-value cache, two residual additions, and a feed-forward network. Final normalization and vocabulary projection yield logits. During inference a decoding rule selects a token and feeds it back. During training shifted labels and cross-entropy supply the loss.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#885127"/></marker>
+  <style>
+    text{font-family:Arial,sans-serif;fill:#332b25;text-anchor:middle}
+    .label{font-size:17px;font-weight:600}.small{font-size:14px}.side{font-size:13px;fill:#714824}
+    .box{fill:#fffaf3;stroke:#aa9179}.group{fill:#f3e7d5;stroke:#b59d83;stroke-dasharray:5 4}
+    .line{fill:none;stroke:#885127;stroke-width:1.7;marker-end:url(#arrow)}
+    .aux{stroke-dasharray:4 3}.add{fill:#583c29;stroke:#583c29}.plus{fill:white;font-weight:700;font-size:18px}
+  </style>
+</defs>
+<rect width="680" height="1060" rx="12" fill="#fcf8f2"/>
+<g class="box">
+  <rect x="145" y="18" width="300" height="54" rx="7"/><rect x="145" y="93" width="300" height="54" rx="7"/>
+  <rect x="145" y="168" width="300" height="53" rx="7"/>
+</g>
+<text class="label" x="295" y="41">Prompt</text><text class="small" x="295" y="60">“The bank approved the”</text>
+<text class="label" x="295" y="116">Tokenizer</text><text class="small" x="295" y="136">Example IDs: [12, 37, 91, 8]</text>
+<text class="label" x="295" y="191">Embedding lookup</text><text class="small" x="295" y="211">One vector per token position</text>
+<path class="line" d="M295 72v20 M295 147v20"/>
+<rect class="group" x="60" y="242" width="587" height="480" rx="12"/>
+<text class="label" x="503" y="268">Decoder block × N</text>
+<path class="line" d="M295 221v58"/>
+<g class="box">
+  <rect x="145" y="280" width="300" height="36" rx="5"/>
+  <rect x="145" y="337" width="300" height="57" rx="5"/>
+  <rect x="145" y="416" width="300" height="59" rx="5"/>
+  <rect x="145" y="494" width="300" height="37" rx="5"/>
+  <rect x="480" y="340" width="144" height="65" rx="5"/>
+  <rect x="145" y="592" width="300" height="36" rx="5"/>
+  <rect x="145" y="646" width="300" height="38" rx="5"/>
+</g>
+<text class="label" x="295" y="304">Normalize</text>
+<text class="label" x="295" y="360">Project Q, K, V per head</text><text class="small" x="295" y="382">Encode position in Q and K (RoPE)</text>
+<text class="label" x="295" y="441">Causal attention</text><text class="small" x="295" y="463">softmax(QKᵀ / √dₖ + mask) × V</text>
+<text class="label" x="295" y="518">Join heads → output projection</text>
+<text class="label" x="552" y="366">KV cache</text><text class="small" x="552" y="388">per layer, at inference</text>
+<path class="line" d="M295 316v20 M295 394v21 M295 475v18 M295 531v14 M295 573v18 M295 628v17 M295 684v9"/>
+<path class="line aux" d="M445 359h34"/><path class="line aux" d="M552 405v39H446"/>
+<text class="side" x="550" y="465">Earlier + current K,V</text>
+<path class="line" d="M295 272H93v287h188"/><path class="line" d="M295 582H93v125h188"/>
+<text class="side" x="128" y="550">Skip x</text><text class="side" x="128" y="698">Skip u</text>
+<circle class="add" cx="295" cy="559" r="13"/><text class="plus" x="295" y="565">+</text>
+<text class="label" x="295" y="616">Normalize</text><text class="small" x="295" y="670">FFN: expand → activate → project</text>
+<circle class="add" cx="295" cy="707" r="13"/><text class="plus" x="295" y="713">+</text>
+<path class="line" d="M295 720v24"/>
+<g class="box">
+  <rect x="145" y="745" width="300" height="42" rx="5"/><rect x="145" y="807" width="300" height="52" rx="5"/>
+  <rect x="145" y="880" width="300" height="60" rx="5"/><rect x="145" y="961" width="300" height="61" rx="5"/>
+  <rect x="474" y="793" width="172" height="78" rx="5"/>
+</g>
+<text class="small" x="295" y="771">Final norm → last position for inference</text>
+<text class="label" x="295" y="830">Unembedding</text><text class="small" x="295" y="849">One logit per vocabulary token</text>
+<path class="line" d="M295 787v19 M295 859v20 M295 940v20"/>
+<path class="line aux" d="M445 832h28"/>
+<text class="label" x="560" y="814">Training branch</text><text class="small" x="560" y="836">All positions + targets</text><text class="small" x="560" y="856">Cross-entropy → update</text>
+<text class="label" x="295" y="904">Decode</text><text class="small" x="295" y="927">Sample softmax(logits / T) or take argmax</text>
+<text class="label" x="295" y="986">Append token ID (“ loan”)</text><text class="small" x="295" y="1009">Stop at a stopping condition, else repeat</text>
+<path class="line" d="M145 992H34V195h110"/>
+<text class="side" transform="translate(23 565) rotate(-90)">Next token ID → embedding lookup</text>
+<path class="line" d="M445 992h28"/>
+<rect class="box" x="474" y="963" width="172" height="58" rx="5"/>
+<text class="label" x="560" y="987">Detokenize</text><text class="small" x="560" y="1008">Display generated text</text>
+</svg>
