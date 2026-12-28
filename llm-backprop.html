@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf8f2">
+  <meta name="description" content="A worked numerical walkthrough of backpropagation inside a transformer LLM—tracing every forward and backward pass on “Bank approves loan” and showing each token’s dual role.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Backpropagation inside an LLM · The Inference Labs">
+  <meta property="og:description" content="Trace one causal transformer sequence through forward predictions, dual token roles, exact gradients flowing backward through attention, and a live weight update.">
+  <title>Backpropagation inside an LLM · The Inference Labs</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="llm-backprop.js" defer></script>
+</head>
+<body class="projects-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header projects-header">
+    <a class="projects-brand" href="index.html"><img class="brand-mark" src="assets/logo.svg" alt="" width="24" height="24"><span>The Inference Labs</span></a>
+    <nav aria-label="Main navigation">
+      <a href="bio.html">Bio</a>
+      <a href="work.html">Work</a>
+      <a href="ai-portfolio.html">AI Portfolio</a>
+      <a href="articles.html" aria-current="page">Articles</a>
+      <a href="contact.html">Contact</a>
+    </nav>
+  </header>
+
+  <main id="main" class="lesson" tabindex="-1">
+    <article>
+      <header>
+        <a href="articles.html">← Articles</a>
+        <h1>Backpropagation inside an LLM</h1>
+        <p class="lesson-intro">In a language model, every interior token leads a double life. It is graded as the answer to the tokens before it, and fed forward as context to predict the tokens after it. Follow the three-token sequence <em>“Bank approves loan”</em> through one forward pass, one backward pass, and one weight update—with every number worked out by hand.</p>
+      </header>
+
+      <figure class="process-diagram" aria-labelledby="bp-walkthrough-title">
+        <figcaption id="bp-walkthrough-title">One transformer training pass, forward and back</figcaption>
+        <p class="process-prefix">Active phase: <span id="process-token">Shifted token roles</span></p>
+        <ol class="process-stages">
+          <li>Shift targets</li><li>Forward attention</li><li>Score L₁ &amp; L₂</li><li>Logit gradients</li><li>Backprop attention</li><li>Update weights</li>
+        </ol>
+        <div class="process-detail">
+          <strong id="process-label">1 / 6 · Shift targets</strong>
+          <p id="process-description">Turn the 3-token sequence “Bank approves loan” into two parallel prediction problems: Pos 1 predicts “approves”, Pos 2 predicts “loan”.</p>
+          <code id="process-value">Pos 1: Bank → approves (y₁) · Pos 2: Bank approves → loan (y₂)</code>
+        </div>
+        <div class="demo-actions" id="process-controls" hidden>
+          <button type="button" id="process-play">Play walkthrough</button>
+          <button type="button" id="process-next">Next step</button>
+          <button type="button" id="process-reset">Restart</button>
+        </div>
+      </figure>
+
+      <nav class="lesson-map" aria-label="Article contents">
+        <a href="#dual-role">Dual token roles</a>
+        <a href="#setup">Tiny transformer</a>
+        <a href="#forward">Forward pass</a>
+        <a href="#backward">Backward pass</a>
+        <a href="#lab">Live simulator</a>
+        <a href="#scale">At LLM scale</a>
+      </nav>
+
+      <p>In <a href="one-training-step.html">Inside one training step</a>, we traced backpropagation through a single scalar weight. Inside a transformer, two new things happen at once: <strong>every token position produces its own loss</strong>, and <strong>causal self-attention couples positions together</strong> so gradients travel both <em>down through layers</em> and <em>backward in time</em>.</p>
+
+      <h2 id="dual-role">1. One sequence, two jobs for every interior token</h2>
+      <p>Consider a three-token training sequence: <code>[Bank, approves, loan]</code>. Instead of running the model once for <code>Bank → approves</code> and starting over for <code>Bank approves → loan</code>, training feeds the sequence into the transformer <strong>once</strong> under a causal attention mask and shifts the sequence by one slot to create the targets.</p>
+
+      <figure class="lesson-figure architecture">
+        <figcaption>Solid amber arrows show forward predictions; dashed espresso arrows show gradients flowing down layers and backward in time across attention.</figcaption>
+        <img src="assets/backprop-dual-role.svg" width="720" height="560" alt="Diagram showing forward pass arrows from Bank and approves to losses L1 and L2, and dashed backward pass arrows flowing down from L1 and L2 and diagonally backward across causal attention from Position 2 into Token 1.">
+        <a href="assets/backprop-dual-role.svg">Open full-size diagram ↗</a>
+      </figure>
+
+      <table>
+        <caption>The dual role of each token in “Bank approves loan”</caption>
+        <thead>
+          <tr><th>Token</th><th>Role as target (graded against earlier tokens)</th><th>Role as input (predicting later tokens)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>Bank</code> (t = 1)</td><td>No preceding token to predict it</td><td>Predicts <code>approves</code> at Pos 1, and supplies key/value <code>k₁, v₁</code> to Pos 2</td></tr>
+          <tr><td><code>approves</code> (t = 2)</td><td><strong>Target y₁</strong> compared against Pos 1’s distribution <code>p₁</code> → loss <code>L₁</code></td><td><strong>Input x₂</strong> at Pos 2 (attending to <code>Bank</code> and itself) to predict <code>loan</code> → loss <code>L₂</code></td></tr>
+          <tr><td><code>loan</code> (t = 3)</td><td><strong>Target y₂</strong> compared against Pos 2’s distribution <code>p₂</code> → loss <code>L₂</code></td><td>End of sequence (would predict token 4 if the text continued)</td></tr>
+        </tbody>
+      </table>
+
+      <p>Notice what makes this efficient: a single 4,096-token training window produces <strong>4,095 simultaneous next-token predictions</strong> in one parallel forward pass. Because the true preceding tokens are always supplied as inputs (<em>teacher forcing</em>) and the causal mask hides future tokens, every interior token acts simultaneously as the ground-truth target for the position before it and as context for every position after it.</p>
+
+      <h2 id="setup">2. A tiny 2D transformer we can check by hand</h2>
+      <p>To trace every derivative without hiding any matrix math, we use a three-word vocabulary <code>{0: Bank, 1: approves, 2: loan}</code>, hidden width <code>d = 2</code>, one causal self-attention head with a residual connection, and an unembedding matrix <code>W_U</code> (omitting layer norm and FFN only to keep the arithmetic short—their derivatives follow the exact same chain rule).</p>
+
+      <table>
+        <caption>Initial weights of our 2D causal transformer</caption>
+        <thead>
+          <tr><th>Parameter</th><th>Shape</th><th>Initial values</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Embeddings <code>E</code></td><td><code>3 × 2</code></td><td><code>Bank = [1.0, 0.0]</code> · <code>approves = [0.0, 1.0]</code> · <code>loan = [0.5, 0.5]</code></td></tr>
+          <tr><td><code>W_Q</code>, <code>W_K</code></td><td><code>2 × 2</code></td><td>Identity <code>[[1, 0], [0, 1]]</code> (so <code>q = x</code> and <code>k = x</code>)</td></tr>
+          <tr><td>Value projection <code>W_V</code></td><td><code>2 × 2</code></td><td><code>[[0.5, 0.5], [0.0, 1.0]]</code></td></tr>
+          <tr><td>Unembedding <code>W_U</code></td><td><code>3 × 2</code></td><td><code>Bank: [1.0, 0.0]</code> · <code>approves: [0.5, 1.0]</code> · <code>loan: [0.0, 1.0]</code></td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="forward">3. Pass 1 — The forward pass</h2>
+      <p>Every position computes its query, key, and value vectors in parallel: <code>q₁ = k₁ = [1.0, 0.0]</code>, <code>v₁ = W_V x₁ = [0.5, 0.0]</code>, and <code>q₂ = k₂ = [0.0, 1.0]</code>, <code>v₂ = W_V x₂ = [0.5, 1.0]</code>. Now apply causal attention and the residual connection:</p>
+      <div class="lesson-equation">
+        Pos 1 (masked to itself): a₁₁ = 1.0 → attn₁ = v₁ = [0.5, 0.0] → h₁ = x₁ + attn₁ = [1.5, 0.0]<br>
+        Pos 2 scores: s₂₁ = (q₂·k₁)/√2 = 0.0, s₂₂ = (q₂·k₂)/√2 = 0.7071<br>
+        Pos 2 weights: a₂ = softmax([0.0, 0.7071]) = [0.3302, 0.6698]<br>
+        Pos 2 state: attn₂ = 0.3302·v₁ + 0.6698·v₂ = [0.5, 0.6698] → h₂ = x₂ + attn₂ = [0.5, 1.6698]
+      </div>
+      <p>Next, the shared unembedding matrix <code>W_U</code> scores both hidden states against all three vocabulary words, softmax converts logits to probabilities, and cross-entropy compares each distribution against its shifted target:</p>
+
+      <table>
+        <caption>Forward-pass logits, probabilities, and cross-entropy losses</caption>
+        <thead>
+          <tr><th>Position</th><th>Logits <code>z = W_U h</code></th><th>Probabilities <code>p = softmax(z)</code></th><th>Target</th><th>Loss <code>−ln p(target)</code></th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Pos 1 (<code>Bank</code>)</td><td><code>[1.500, 0.750, 0.000]</code></td><td>Bank 59.0% · <strong>approves 27.9%</strong> · loan 13.2%</td><td><code>approves</code></td><td><code>L₁ = 1.2780</code></td></tr>
+          <tr><td>Pos 2 (<code>approves</code>)</td><td><code>[0.500, 1.920, 1.670]</code></td><td>Bank 12.0% · approves 49.5% · <strong>loan 38.5%</strong></td><td><code>loan</code></td><td><code>L₂ = 0.9534</code></td></tr>
+        </tbody>
+      </table>
+
+      <p>Averaging across both target-bearing positions gives the sequence loss <strong><code>L = ½ (1.2780 + 0.9534) = 1.1157</code> nats</strong>. Notice both positions are currently wrong: Position 1 favors repeating <code>Bank</code>, and Position 2 favors repeating <code>approves</code>. During the forward pass, the runtime caches the intermediate tensors (<code>x, q, k, v, a, h, p</code>) so the backward pass can compute derivatives immediately.</p>
+
+      <h2 id="backward">4. Pass 2 — The backward pass, layer by layer</h2>
+      <p>Backpropagation starts at <code>∂L/∂L = 1</code> and walks backwards through every operation using the chain rule. Because <code>L = ½(L₁ + L₂)</code>, each position enters with a factor of <code>½</code>.</p>
+
+      <h3>4a. Logits and the unembedding matrix <code>W_U</code></h3>
+      <p>For cross-entropy after softmax, the gradient with respect to the logits at position <code>t</code> is simply <code>½ (p_t − y_t)</code>:</p>
+      <div class="lesson-equation">
+        ∂L/∂z₁ = ½ ([0.5898, 0.2786, 0.1316] − [0, 1, 0]) = [+0.2949, −0.3607, +0.0658]<br>
+        ∂L/∂z₂ = ½ ([0.1197, 0.4949, 0.3854] − [0, 0, 1]) = [+0.0598, +0.2475, −0.3073]
+      </div>
+      <p>Look closely at the middle coordinate (<code>approves</code>): at Position 1 its gradient is <strong>negative</strong> (<code>−0.3607</code>, pushing <code>approves</code> <em>up</em> because it is the true target), while at Position 2 its gradient is <strong>positive</strong> (<code>+0.2475</code>, pushing <code>approves</code> <em>down</em> because <code>loan</code> is the true target). Because <code>W_U</code> is shared across all positions, its gradient sums both outer products:</p>
+      <div class="lesson-equation">
+        ∂L/∂W_U = (∂L/∂z₁) h₁ᵀ + (∂L/∂z₂) h₂ᵀ<br>
+        row “approves”: (−0.3607)[1.5, 0.0] + (+0.2475)[0.5, 1.6698] = [−0.4173, +0.4132]
+      </div>
+      <p>That single vector tells a subtle story: subtracting a fraction of <code>[−0.4173, +0.4132]</code> raises <code>W_U[approves]</code> along coordinate 1 (strong after <code>Bank</code>) and lowers it along coordinate 2 (strong after <code>approves</code>). One shared row learns to fire after <code>Bank</code> and stay quiet after itself.</p>
+
+      <h3>4b. Back through <code>W_U</code> into the residual stream</h3>
+      <p>Multiplying the logit gradients by <code>W_Uᵀ</code> gives the error arriving at each position’s hidden state:</p>
+      <div class="lesson-equation">
+        ∂L/∂h₁ = W_Uᵀ (∂L/∂z₁) = [+0.1145, −0.2949]<br>
+        ∂L/∂h₂ = W_Uᵀ (∂L/∂z₂) = [+0.1836, −0.0598]
+      </div>
+      <p>Because each hidden state came from a residual sum <code>h_t = x_t + attn_t</code>, addition acts as a <strong>gradient copier</strong>: the exact same vector <code>∂L/∂h_t</code> flows unchanged both down the residual skip path directly to <code>x_t</code> and into the attention sublayer. That skip highway is why gradients remain healthy even across 80+ transformer layers.</p>
+
+      <h3>4c. Back through causal attention — gradients flow backward in time</h3>
+      <p>Here is where the dual role of tokens becomes unmistakable. During the forward pass, Position 2 read Token 1’s value vector with weight <code>a₂₁ = 0.3302</code> (<code>attn₂ = a₂₁ v₁ + a₂₂ v₂</code>). During the backward pass, the error from predicting <code>loan</code> at Position 2 flows <strong>backward in time</strong> into Token 1’s value vector <code>v₁</code> and sums with Position 1’s own gradient:</p>
+      <div class="lesson-equation">
+        ∂L/∂v₁ = ∂L/∂h₁ (from Pos 1) + a₂₁ · ∂L/∂h₂ (from Pos 2 across attention)<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= [+0.1145, −0.2949] + 0.3302 · [+0.1836, −0.0598]<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= [+0.1145, −0.2949] + [+0.0606, −0.0198] = [+0.1752, −0.3147]
+      </div>
+      <p>Meanwhile, Position 2’s attention weights also receive gradients measuring whether shifting attention between <code>Bank</code> and <code>approves</code> would reduce <code>L₂</code>:</p>
+      <div class="lesson-equation">
+        ∂L/∂a₂₁ = (∂L/∂h₂)·v₁ = +0.0918, &nbsp; ∂L/∂a₂₂ = (∂L/∂h₂)·v₂ = +0.0320<br>
+        ∂L/∂s₂ = a₂ ⊙ (∂L/∂a₂ − (a₂·∂L/∂a₂)) = [+0.0132, −0.0132]
+      </div>
+      <p>Those score gradients <code>∂L/∂s₂</code> flow backward through <code>q₂·k₁ / √2</code> and <code>q₂·k₂ / √2</code> into <code>∂L/∂q₂</code>, <code>∂L/∂k₁</code>, and <code>∂L/∂k₂</code>—adjusting both what Position 2 asks for (<code>Q</code>) and how Token 1 advertises itself (<code>K</code>). Finally, the shared projection matrices sum gradients across all positions (<code>∂L/∂W_V = (∂L/∂v₁)x₁ᵀ + (∂L/∂v₂)x₂ᵀ</code>), and each token’s embedding collects every path that touched it: residual + value + key (+ query).</p>
+
+      <h2 id="lab">5. Run the exact forward, backward, and update loop live</h2>
+      <p>The simulator below runs this exact 2D causal transformer in real time—recomputing attention, softmax, every analytical gradient, and updating <code>E, W_Q, W_K, W_V, W_U</code> on every click. Watch both target probabilities climb together and inspect how Token 1’s value gradient splits between Position 1 and Position 2.</p>
+
+      <section class="token-demo" id="bp-lab" aria-labelledby="bp-lab-title" hidden>
+        <h3 id="bp-lab-title">2D Causal Transformer Backprop Simulator</h3>
+        <p class="grad-context">Sequence: <code>Bank → approves → loan</code> (all weights updated simultaneously each step)</p>
+        <div class="grad-controls">
+          <label for="bp-lr">Learning rate (η)</label>
+          <select id="bp-lr">
+            <option value="0.2">0.20 (cautious)</option>
+            <option value="0.5" selected>0.50 (worked example)</option>
+            <option value="1.0">1.00 (fast)</option>
+          </select>
+        </div>
+        <dl class="grad-stats" aria-live="polite">
+          <div><dt>Step</dt><dd id="bp-step">0</dd></div>
+          <div><dt>Loss L₁ (Pos 1)</dt><dd id="bp-l1">—</dd></div>
+          <div><dt>Loss L₂ (Pos 2)</dt><dd id="bp-l2">—</dd></div>
+          <div><dt>Mean Loss L</dt><dd id="bp-loss">—</dd></div>
+        </dl>
+
+        <div class="bp-dual-grid">
+          <div class="bp-card">
+            <p class="bp-card-title">Pos 1: <code>Bank</code> → target <strong>approves</strong></p>
+            <div class="token-bars" id="bp-bars-1"></div>
+          </div>
+          <div class="bp-card">
+            <p class="bp-card-title">Pos 2: <code>Bank approves</code> → target <strong>loan</strong></p>
+            <div class="token-bars" id="bp-bars-2"></div>
+          </div>
+        </div>
+
+        <div class="bp-flow-box" aria-live="polite">
+          <p class="bp-card-title">Gradient arriving at Token 1’s value vector <code>∂L/∂v₁</code></p>
+          <p class="bp-flow-line" id="bp-v1-breakdown"></p>
+          <p class="bp-flow-sub" id="bp-attn-readout"></p>
+        </div>
+
+        <div class="demo-actions">
+          <button type="button" id="bp-one">Run 1 full pass</button>
+          <button type="button" id="bp-five">Run 5 passes</button>
+          <button type="button" id="bp-reset">Reset weights</button>
+        </div>
+      </section>
+
+      <p>Click <strong>Run 1 full pass</strong> at <code>η = 0.50</code>: the mean loss drops from <code>1.116</code> to <code>0.628</code>, <code>P(approves | Bank)</code> jumps from <code>27.9%</code> to <code>46.5%</code>, and <code>P(loan | Bank approves)</code> jumps from <code>38.5%</code> to <code>61.2%</code>. Notice that as both predictions improve, the gradients shrink automatically toward zero.</p>
+
+      <h2 id="scale">6. From three tokens to a frontier LLM</h2>
+      <p>Scale this exact pattern from 3 tokens and <code>d = 2</code> to 128,000 tokens and <code>d = 8,192</code>, and the calculus does not change—only the tensor dimensions and systems engineering do:</p>
+      <dl class="projection-list">
+        <dt>Every interior token receives O(T) gradient paths</dt>
+        <dd>An early token such as a key entity or variable name can be attended to by hundreds of later tokens. Its keys, values, and embeddings accumulate gradients from every future prediction that relied on it, while the causal mask strictly prevents any future token from leaking backward into an earlier prediction.</dd>
+        <dt>Activation memory dominates GPU VRAM</dt>
+        <dd>Because the backward pass needs intermediate activations (<code>h, q, k, v, a</code>) from the forward pass, memory grows with sequence length and depth. Frontier runs use <strong>FlashAttention</strong> (recomputing attention weights on-chip during backprop) and <strong>activation checkpointing</strong> (recomputing selected layer activations on demand) to fit long contexts on GPUs.</dd>
+        <dt>One optimizer step averages millions of tokens</dt>
+        <dd>Rather than updating weights after two target tokens, LLM pretraining accumulates exact gradients across huge batches—often 1M to 8M tokens—before AdamW takes a single smooth step.</dd>
+      </dl>
+
+      <nav class="lesson-next" aria-label="Related reading">
+        <a href="llm-training.html">← Read the full training pipeline: How LLMs are trained</a>
+      </nav>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <a href="index.html"><img class="footer-mark" src="assets/logo.svg" alt="" width="18" height="18"><span>The Inference Labs</span> <span aria-hidden="true">↖</span></a>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 560" width="720" height="560" role="img" aria-labelledby="title description">
+<title id="title">Dual role of tokens in forward and backward passes</title>
+<desc id="description">Forward pass arrows flow upward from inputs Bank and approves through causal attention and unembedding to compute losses L1 against target approves and L2 against target loan. Dashed backward pass arrows flow downward from L1 and L2, showing how L2 splits vertically into approves and diagonally backward in time across causal attention into Bank.</desc>
+<defs>
+  <marker id="fwd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#9c5119"/></marker>
+  <marker id="bwd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#3d2c1e"/></marker>
+  <style>
+    text{font-family:Arial,sans-serif;fill:#22201d;text-anchor:middle}
+    .title{font-size:15px;font-weight:700}.small{font-size:12.5px;fill:#51483e}
+    .badge{font-size:12px;font-weight:700;fill:#fcf8f2}
+    .box{fill:#fffdf9;stroke:#aa9179;stroke-width:1.2}
+    .target{fill:#f5e5cf;stroke:#bc651d;stroke-width:1.4}
+    .loss{fill:#563922;stroke:#563922}
+    .fwd-line{fill:none;stroke:#9c5119;stroke-width:2;marker-end:url(#fwd)}
+    .bwd-line{fill:none;stroke:#3d2c1e;stroke-width:2;stroke-dasharray:5 4;marker-end:url(#bwd)}
+    .note{font-size:12px;fill:#7c471b;font-weight:600}
+    .note-bwd{font-size:12px;fill:#3d2c1e;font-weight:600}
+  </style>
+</defs>
+
+<rect width="720" height="560" rx="12" fill="#fcf8f2"/>
+
+<!-- Legend -->
+<line x1="40" y1="28" x2="82" y2="28" class="fwd-line"/>
+<text x="94" y="32" class="note" style="text-anchor:start">Forward pass (predictions)</text>
+<line x1="360" y1="28" x2="402" y2="28" class="bwd-line"/>
+<text x="414" y="32" class="note-bwd" style="text-anchor:start">Backward pass (gradients ∂L/∂·)</text>
+
+<!-- Top: Mean Loss -->
+<rect class="loss" x="260" y="54" width="200" height="44" rx="8"/>
+<text class="badge" x="360" y="81">Mean Loss L = ½(L₁ + L₂)</text>
+
+<!-- Individual Losses -->
+<rect class="loss" x="115" y="132" width="160" height="46" rx="8"/>
+<text class="badge" x="195" y="152">L₁ = −ln p₁(approves)</text>
+<text x="195" y="169" style="font-size:11.5px;fill:#eedbc4">1.278 nats</text>
+
+<rect class="loss" x="445" y="132" width="160" height="46" rx="8"/>
+<text class="badge" x="525" y="152">L₂ = −ln p₂(loan)</text>
+<text x="525" y="169" style="font-size:11.5px;fill:#eedbc4">0.953 nats</text>
+
+<!-- Loss connections -->
+<path class="fwd-line" d="M235 132 L320 99"/>
+<path class="fwd-line" d="M485 132 L400 99"/>
+<path class="bwd-line" d="M312 98 L242 130"/>
+<path class="bwd-line" d="M408 98 L478 130"/>
+
+<!-- Predictions + Targets row -->
+<rect class="box" x="65" y="218" width="150" height="56" rx="7"/>
+<text class="title" x="140" y="241">Prediction p₁</text>
+<text class="small" x="140" y="261">approves: 27.9%</text>
+
+<rect class="target" x="230" y="218" width="110" height="56" rx="7"/>
+<text class="title" x="285" y="241">Target y₁</text>
+<text class="small" x="285" y="261">“approves”</text>
+
+<rect class="box" x="385" y="218" width="150" height="56" rx="7"/>
+<text class="title" x="460" y="241">Prediction p₂</text>
+<text class="small" x="460" y="261">loan: 38.5%</text>
+
+<rect class="target" x="550" y="218" width="110" height="56" rx="7"/>
+<text class="title" x="605" y="241">Target y₂</text>
+<text class="small" x="605" y="261">“loan”</text>
+
+<path class="fwd-line" d="M150 218 L182 179"/>
+<path class="fwd-line" d="M275 218 L218 179"/>
+<path class="fwd-line" d="M470 218 L508 179"/>
+<path class="fwd-line" d="M595 218 L548 179"/>
+<path class="bwd-line" d="M168 178 L134 216"/>
+<path class="bwd-line" d="M492 178 L452 216"/>
+
+<!-- Attention + Residual layer -->
+<rect class="box" x="95" y="330" width="180" height="62" rx="8"/>
+<text class="title" x="185" y="355">Pos 1 · Attention + Res</text>
+<text class="small" x="185" y="376">a₁₁ = 100% · h₁ = x₁ + v₁</text>
+
+<rect class="box" x="435" y="330" width="215" height="62" rx="8"/>
+<text class="title" x="542" y="355">Pos 2 · Attention + Res</text>
+<text class="small" x="542" y="376">a₂₁ = 33% (Bank) · a₂₂ = 67%</text>
+
+<!-- Vertical fwd/bwd between Attention and Prediction -->
+<path class="fwd-line" d="M160 330 V276"/>
+<path class="bwd-line" d="M130 274 V328"/>
+<path class="fwd-line" d="M490 330 V276"/>
+<path class="bwd-line" d="M456 274 V328"/>
+
+<!-- Cross-position causal attention link (forward AND backward in time!) -->
+<path class="fwd-line" d="M275 352 H433"/>
+<text class="note" x="354" y="344">k₁, v₁ read by Pos 2 (33%)</text>
+<path class="bwd-line" d="M435 372 H277"/>
+<text class="note-bwd" x="354" y="390">∂L₂/∂v₁ flows back in time</text>
+
+<!-- Input Tokens row -->
+<rect class="box" x="105" y="454" width="160" height="58" rx="8"/>
+<text class="title" x="185" y="479">Token 1: “Bank”</text>
+<text class="small" x="185" y="499">Input x₁ = [1.0, 0.0]</text>
+
+<rect class="target" x="455" y="454" width="175" height="58" rx="8"/>
+<text class="title" x="542" y="479">Token 2: “approves”</text>
+<text class="small" x="542" y="499">Input x₂ = [0.0, 1.0]</text>
+
+<!-- Vertical fwd/bwd between Inputs and Attention -->
+<path class="fwd-line" d="M198 454 V394"/>
+<path class="bwd-line" d="M168 392 V452"/>
+<path class="fwd-line" d="M556 454 V394"/>
+<path class="bwd-line" d="M524 392 V452"/>
+
+<!-- Callout linking Token 2's dual role -->
+<text x="360" y="542" class="note">“approves” is both Target y₁ (grading Pos 1) and Input x₂ (predicting “loan” at Pos 2)</text>
+</svg>

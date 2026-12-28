@@ -1267,9 +1267,35 @@ a { color: inherit; }
 }
 .lesson-next a:hover { color: var(--focus); }
 
+.lesson h3 { margin: 2rem 0 .6rem; font-size: 1.25rem; font-weight: 630; letter-spacing: -.02em; color: #22201d; }
+.bp-dual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+  margin-bottom: .95rem;
+}
+.bp-card, .bp-flow-box {
+  padding: .85rem 1rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+}
+.lesson .bp-card-title { margin: 0 0 .55rem; font-size: .9rem; line-height: 1.35; color: var(--ink-muted); }
+.lesson .bp-card-title strong { color: var(--focus); }
+.lesson .bp-flow-line {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: .88rem;
+  line-height: 1.55;
+  color: #22201d;
+  overflow-wrap: anywhere;
+}
+.lesson .bp-flow-sub { margin: .45rem 0 0; font-size: .88rem; line-height: 1.45; color: var(--ink-muted); }
+
 @media (max-width: 640px) {
   .grad-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stage-meta { grid-template-columns: minmax(0, 1fr); }
+  .bp-dual-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 .file-deck, .gradient-rail {
