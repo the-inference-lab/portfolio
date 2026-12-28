@@ -1,1 +1,6 @@
 .DS_Store
+.cache/
+videos/*/node_modules/
+videos/*/out/
+videos/*/.cache/
+

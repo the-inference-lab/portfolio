@@ -1189,6 +1189,8 @@ a { color: inherit; }
 
 .architecture img { display: block; width: 100%; height: auto; margin: .8rem 0; }
 .architecture a { display: inline-block; padding: .5rem 0; }
+.lesson-video-frame { overflow: hidden; border: 1px solid var(--line); border-radius: .45rem; background: #fcf8f2; }
+.lesson-video-frame video { display: block; width: 100%; height: auto; }
 
 .token-demo h3 { margin: 0 0 .65rem; font-size: 1.15rem; font-weight: 640; letter-spacing: -.02em; color: #22201d; }
 .lesson .grad-context { margin: 0 0 1rem; font-size: 1rem; line-height: 1.5; color: var(--ink-muted); }
